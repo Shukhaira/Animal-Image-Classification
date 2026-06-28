@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animal Lens — AI Animal Classifier</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink:        #0d1a12;
+      --deep:       #142019;
+      --forest:     #1e3528;
+      --canopy:     #2a4a38;
+      --fern:       #3d7a56;
+      --leaf:       #5fa876;
+      --mist:       #a8c9b5;
+      --parchment:  #f2ece0;
+      --paper:      #faf8f3;
+      --gold:       #c9923a;
+      --gold-light: #e8b86a;
+      --text:       #0d1a12;
+      --muted:      #4a6356;
+      --subtle:     #8aaa97;
+      --white:      #ffffff;
+      --radius-sm:  8px;
+      --radius:     14px;
+      --radius-lg:  20px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--paper);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 56px;
+      height: 64px;
+      background: rgba(13, 26, 18, 0.96);
+      backdrop-filter: blur(16px) saturate(160%);
+      border-bottom: 1px solid rgba(93, 168, 118, 0.12);
+    }
+
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+      color: var(--paper);
+      display: flex; align-items: center; gap: 10px;
+      letter-spacing: -0.01em;
+    }
+    .logo-mark {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--fern), var(--gold));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    nav ul { list-style: none; display: flex; gap: 36px; }
+    nav ul a {
+      text-decoration: none; color: rgba(242,236,224,0.55);
+      font-size: 0.83rem; font-weight: 500;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      transition: color .2s;
+    }
+    nav ul a:hover { color: var(--mist); }
+
+    .nav-cta {
+      background: var(--gold);
+      color: var(--ink);
+      padding: 8px 22px; border-radius: 100px;
+      font-size: 0.82rem; font-weight: 600;
+      letter-spacing: 0.02em;
+      text-decoration: none;
+      transition: all .2s;
+    }
+    .nav-cta:hover { background: var(--gold-light); transform: translateY(-1px); }
+
+    /* ─── HERO ─── */
+    .hero {
+      min-height: 100vh;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: center;
+      text-align: center;
+      padding: 140px 24px 100px;
+      position: relative; overflow: hidden;
+      background: var(--ink);
+    }
+
+    /* Textured organic background */
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 70% 60% at 15% 85%, rgba(61,122,86,0.22) 0%, transparent 65%),
+        radial-gradient(ellipse 50% 70% at 85% 15%, rgba(201,146,58,0.12) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(30,53,40,0.9) 0%, transparent 100%);
+      z-index: 0;
+    }
+
+    /* Subtle grain texture overlay */
+    .hero::after {
+      content: '';
+      position: absolute; inset: 0; z-index: 1;
+      opacity: 0.025;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+      background-size: 256px;
+    }
+
+    .hero-inner { position: relative; z-index: 2; max-width: 860px; }
+
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: rgba(61,122,86,0.15);
+      border: 1px solid rgba(95,168,118,0.25);
+      border-radius: 4px;
+      padding: 5px 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem; color: var(--mist);
+      letter-spacing: 0.12em; text-transform: uppercase;
+      margin-bottom: 32px;
+    }
+    .eyebrow-pulse {
+      width: 5px; height: 5px; border-radius: 50%; background: var(--leaf);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.3;transform:scale(0.7);} }
+
+    .hero h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(3.2rem, 7.5vw, 6.8rem);
+      font-weight: 700;
+      line-height: 1.02;
+      color: var(--parchment);
+      letter-spacing: -0.02em;
+    }
+    .hero h1 em {
+      font-style: italic;
+      color: transparent;
+      background: linear-gradient(135deg, var(--leaf) 0%, var(--gold-light) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+
+    .hero-desc {
+      margin-top: 24px;
+      font-size: 1.1rem;
+      color: rgba(168,201,181,0.7);
+      font-weight: 300;
+      max-width: 480px;
+      line-height: 1.75;
+      margin-left: auto; margin-right: auto;
+    }
+
+    .hero-ctas {
+      display: flex; gap: 14px; margin-top: 44px;
+      justify-content: center; flex-wrap: wrap;
+    }
+    .btn-primary {
+      background: var(--gold);
+      color: var(--ink);
+      padding: 14px 30px; border-radius: 100px;
+      font-size: 0.9rem; font-weight: 600;
+      text-decoration: none; border: none; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px;
+      transition: all .2s;
+      box-shadow: 0 4px 20px rgba(201,146,58,0.3);
+    }
+    .btn-primary:hover { background: var(--gold-light); transform: translateY(-2px); box-shadow: 0 8px 28px rgba(201,146,58,0.38); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--mist);
+      padding: 14px 30px; border-radius: 100px;
+      font-size: 0.9rem; font-weight: 500;
+      text-decoration: none;
+      border: 1px solid rgba(168,201,181,0.2);
+      transition: all .2s; cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: var(--mist); color: var(--parchment); }
+
+    /* Floating animal chips */
+    .fauna-row {
+      display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: center;
+      margin-top: 64px;
+      position: relative; z-index: 2;
+      max-width: 680px;
+    }
+    .fauna-chip {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 100px;
+      padding: 6px 16px 6px 10px;
+      display: flex; align-items: center; gap: 7px;
+      font-size: 0.78rem; color: rgba(168,201,181,0.6);
+      font-weight: 400;
+      transition: all .2s;
+    }
+    .fauna-chip:hover {
+      background: rgba(61,122,86,0.15);
+      border-color: rgba(95,168,118,0.3);
+      color: var(--mist);
+    }
+    .fauna-chip-icon { font-size: 1rem; }
+
+    /* ─── DETECTOR ─── */
+    #detector {
+      padding: 110px 24px 90px;
+      max-width: 1020px;
+      margin: 0 auto;
+    }
+
+    .section-eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem; font-weight: 500;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--fern); margin-bottom: 14px;
+    }
+    .section-heading {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.9rem, 3.5vw, 2.9rem);
+      font-weight: 700; color: var(--ink);
+      line-height: 1.12; letter-spacing: -0.02em;
+      margin-bottom: 52px;
+    }
+
+    .detector-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    @media (max-width: 740px) { .detector-wrap { grid-template-columns: 1fr; } }
+
+    /* Upload panel */
+    .panel {
+      background: var(--white);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(61,122,86,0.1);
+      overflow: hidden;
+      box-shadow: 0 2px 24px rgba(13,26,18,0.05);
+    }
+
+    .upload-area {
+      aspect-ratio: 1;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      padding: 48px;
+      cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: background .2s;
+      background: var(--paper);
+      border-bottom: 1px solid rgba(61,122,86,0.08);
+    }
+    .upload-area:hover { background: rgba(61,122,86,0.04); }
+    .upload-area.drag-over { background: rgba(61,122,86,0.08); }
+    .upload-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+    /* Dashed border effect via SVG background */
+    .upload-area::before {
+      content: '';
+      position: absolute; inset: 16px;
+      border-radius: var(--radius);
+      border: 1.5px dashed rgba(61,122,86,0.22);
+      pointer-events: none;
+      transition: border-color .2s;
+    }
+    .upload-area:hover::before, .upload-area.drag-over::before { border-color: rgba(61,122,86,0.45); }
+
+    .upload-icon-ring {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: linear-gradient(135deg, rgba(61,122,86,0.12), rgba(201,146,58,0.08));
+      border: 1px solid rgba(61,122,86,0.18);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 22px;
+      transition: transform .25s, box-shadow .25s;
+    }
+    .upload-area:hover .upload-icon-ring {
+      transform: scale(1.06);
+      box-shadow: 0 4px 20px rgba(61,122,86,0.15);
+    }
+    .upload-icon-ring svg { width: 30px; height: 30px; stroke: var(--fern); fill: none; stroke-width: 1.5; }
+    .upload-label-main { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+    .upload-label-sub { font-size: 0.78rem; color: var(--subtle); margin-top: 7px; text-align: center; line-height: 1.6; }
+
+    /* Preview state */
+    .preview-state { position: relative; aspect-ratio: 1; overflow: hidden; display: none; }
+    .preview-state img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .preview-overlay {
+      position: absolute; inset: 0;
+      background: rgba(13,26,18,0.55);
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity .2s; cursor: pointer;
+    }
+    .preview-state:hover .preview-overlay { opacity: 1; }
+    .preview-overlay-label {
+      background: rgba(242,236,224,0.95); color: var(--ink);
+      padding: 8px 20px; border-radius: 100px;
+      font-size: 0.8rem; font-weight: 600;
+    }
+
+    .panel-footer {
+      padding: 14px 16px;
+      display: flex; gap: 10px;
+    }
+
+    .analyze-btn {
+      flex: 1; background: var(--ink); color: white;
+      border: none; border-radius: var(--radius-sm); padding: 12px 20px;
+      font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; font-family: 'DM Sans', sans-serif;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: all .2s;
+      letter-spacing: 0.01em;
+    }
+    .analyze-btn:hover:not(:disabled) {
+      background: var(--forest);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(13,26,18,0.2);
+    }
+    .analyze-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .clear-btn {
+      background: transparent;
+      border: 1px solid rgba(61,122,86,0.2);
+      border-radius: var(--radius-sm);
+      padding: 12px 18px;
+      font-size: 0.88rem; color: var(--muted);
+      cursor: pointer; transition: all .2s; font-family: 'DM Sans', sans-serif;
+    }
+    .clear-btn:hover { border-color: var(--fern); color: var(--forest); }
+
+    /* Result panel */
+    .result-panel {
+      background: var(--white);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(61,122,86,0.1);
+      padding: 36px;
+      display: flex; flex-direction: column;
+      min-height: 480px;
+      box-shadow: 0 2px 24px rgba(13,26,18,0.05);
+    }
+
+    .result-empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; gap: 14px;
+    }
+    .result-empty-glyph {
+      width: 64px; height: 64px;
+      border-radius: 50%;
+      background: var(--paper);
+      border: 1px solid rgba(61,122,86,0.12);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.6rem; opacity: 0.5;
+    }
+    .result-empty p { font-size: 0.85rem; color: var(--subtle); line-height: 1.65; max-width: 220px; }
+
+    .result-data { display: none; flex-direction: column; height: 100%; }
+    .result-data.show { display: flex; }
+
+    .result-tag {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(61,122,86,0.08); border: 1px solid rgba(61,122,86,0.15);
+      border-radius: 4px; padding: 4px 10px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem; color: var(--fern);
+      letter-spacing: 0.1em; text-transform: uppercase;
+      margin-bottom: 16px; width: fit-content;
+    }
+
+    .result-animal {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.5rem; font-weight: 700;
+      color: var(--ink);
+      text-transform: capitalize;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+    .result-subtitle {
+      font-size: 0.83rem; color: var(--subtle);
+      margin-bottom: 28px; font-weight: 400;
+    }
+
+    /* Confidence meter */
+    .conf-block { margin-bottom: 28px; }
+    .conf-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 10px;
+    }
+    .conf-label { font-size: 0.75rem; color: var(--muted); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+    .conf-value {
+      font-family: 'DM Mono', monospace;
+      font-size: 1.4rem; font-weight: 500;
+      color: var(--ink);
+    }
+    .conf-track {
+      height: 6px; background: rgba(61,122,86,0.1); border-radius: 100px; overflow: hidden;
+    }
+    .conf-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--fern), var(--gold));
+      border-radius: 100px;
+      width: 0; transition: width 1.1s cubic-bezier(.4,0,.2,1);
+    }
+
+    .result-rule {
+      border: none; border-top: 1px solid rgba(61,122,86,0.08);
+      margin: 20px 0;
+    }
+
+    /* Alt predictions */
+    .preds-header {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem; color: var(--muted);
+      letter-spacing: 0.1em; text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .pred-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(61,122,86,0.05);
+    }
+    .pred-row:last-child { border: none; }
+    .pred-rank {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem; color: var(--subtle); width: 18px;
+    }
+    .pred-name { flex: 1; font-size: 0.85rem; font-weight: 500; color: var(--ink); text-transform: capitalize; }
+    .pred-bar-wrap { width: 72px; height: 3px; background: rgba(61,122,86,0.1); border-radius: 100px; overflow: hidden; }
+    .pred-bar-inner { height: 100%; background: var(--mist); border-radius: 100px; }
+    .pred-pct {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem; color: var(--subtle); width: 36px; text-align: right;
+    }
+
+    /* Fact callout */
+    .fact-card {
+      margin-top: auto; padding-top: 20px;
+    }
+    .fact-inner {
+      background: linear-gradient(135deg, rgba(61,122,86,0.06), rgba(201,146,58,0.04));
+      border: 1px solid rgba(61,122,86,0.12);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .fact-icon { font-size: 0.9rem; margin-top: 1px; opacity: 0.7; flex-shrink: 0; }
+    .fact-text { font-size: 0.8rem; color: var(--muted); line-height: 1.65; }
+
+    /* Spinner */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.25);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin .65s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── ANIMALS GRID ─── */
+    #animals {
+      background: var(--deep);
+      padding: 90px 24px;
+    }
+    #animals .inner-wrap { max-width: 1020px; margin: 0 auto; }
+    #animals .section-eyebrow { color: var(--leaf); }
+    #animals .section-heading { color: var(--parchment); margin-bottom: 44px; }
+
+    .species-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 1px;
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    @media (max-width: 760px) { .species-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 480px) { .species-grid { grid-template-columns: 1fr; } }
+
+    .species-cell {
+      background: rgba(13,26,18,0.7);
+      padding: 28px 20px;
+      text-align: center;
+      transition: all .22s;
+      cursor: default;
+      position: relative; overflow: hidden;
+    }
+    .species-cell::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(61,122,86,0.15), transparent);
+      opacity: 0; transition: opacity .2s;
+    }
+    .species-cell:hover { background: rgba(30,53,40,0.9); }
+    .species-cell:hover::before { opacity: 1; }
+    .species-cell:hover .species-emoji { transform: scale(1.15); }
+
+    .species-emoji {
+      font-size: 2.2rem; display: block;
+      margin-bottom: 12px;
+      transition: transform .22s;
+      line-height: 1;
+    }
+    .species-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 0.9rem; font-weight: 700;
+      color: var(--parchment); text-transform: capitalize;
+      margin-bottom: 5px;
+    }
+    .species-count {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem; color: rgba(168,201,181,0.4);
+      letter-spacing: 0.05em;
+    }
+
+    /* ─── HOW IT WORKS ─── */
+    #how {
+      padding: 110px 24px;
+      max-width: 1020px; margin: 0 auto;
+    }
+
+    .steps-wrap {
+      display: grid; grid-template-columns: repeat(3,1fr);
+      gap: 20px; margin-top: 50px;
+    }
+    @media (max-width: 680px) { .steps-wrap { grid-template-columns: 1fr; } }
+
+    .step {
+      padding: 32px 28px;
+      background: var(--white);
+      border-radius: var(--radius-lg);
+      border: 1px solid rgba(61,122,86,0.1);
+      position: relative; overflow: hidden;
+      box-shadow: 0 2px 16px rgba(13,26,18,0.04);
+      transition: transform .2s, box-shadow .2s;
+    }
+    .step:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 32px rgba(13,26,18,0.08);
+    }
+    .step-accent {
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--fern), var(--gold));
+    }
+    .step-number {
+      font-family: 'Playfair Display', serif;
+      font-size: 4.5rem; font-weight: 700; line-height: 1;
+      color: rgba(61,122,86,0.08);
+      margin-bottom: 18px;
+      letter-spacing: -0.03em;
+    }
+    .step-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.15rem; font-weight: 700;
+      color: var(--ink); margin-bottom: 12px;
+    }
+    .step-desc { font-size: 0.85rem; color: var(--muted); line-height: 1.7; }
+
+    /* ─── STATS BAND ─── */
+    .stats-band {
+      background: var(--forest);
+      padding: 56px 24px;
+    }
+    .stats-inner {
+      max-width: 1020px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 2px;
+    }
+    @media (max-width: 680px) { .stats-inner { grid-template-columns: repeat(2, 1fr); } }
+
+    .stat-item {
+      text-align: center; padding: 28px 20px;
+    }
+    .stat-num {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.8rem; font-weight: 700;
+      color: var(--gold-light);
+      letter-spacing: -0.03em; line-height: 1;
+      margin-bottom: 8px;
+    }
+    .stat-label {
+      font-size: 0.78rem; color: rgba(168,201,181,0.55);
+      font-weight: 400; letter-spacing: 0.03em;
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      background: var(--ink);
+      padding: 40px 24px;
+      text-align: center;
+    }
+    .footer-logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem; color: var(--parchment);
+      margin-bottom: 12px;
+    }
+    .footer-sub {
+      font-size: 0.78rem;
+      color: rgba(168,201,181,0.35);
+      line-height: 1.8;
+    }
+    .footer-sub a { color: rgba(168,201,181,0.55); text-decoration: none; }
+    .footer-sub a:hover { color: var(--mist); }
+
+    /* ─── TOAST ─── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      background: #c0392b; color: white;
+      padding: 12px 28px; border-radius: 100px;
+      font-size: 0.85rem; font-weight: 500;
+      z-index: 1000; transition: transform .35s cubic-bezier(.4,0,.2,1);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 768px) {
+      nav { padding: 0 20px; }
+      nav ul { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">
+    <div class="logo-mark">🌿</div>
+    Animal Lens
+  </div>
+  <ul>
+    <li><a href="#detector">Detect</a></li>
+    <li><a href="#animals">Species</a></li>
+    <li><a href="#how">Method</a></li>
+  </ul>
+  <a href="#detector" class="nav-cta">Try it free</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow">
+      <span class="eyebrow-pulse"></span>
+      Deep Learning · Animals10 Dataset
+    </div>
+    <h1>Identify any<br/><em>animal</em> instantly</h1>
+    <p class="hero-desc">
+      Upload a photograph and our vision model identifies the species — with confidence scores, ranked predictions, and a fact about the animal.
+    </p>
+    <div class="hero-ctas">
+      <a href="#detector" class="btn-primary">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"/><path d="m21 21-3.8-3.8"/></svg>
+        Analyse a photo
+      </a>
+      <a href="#animals" class="btn-ghost">Browse species →</a>
+    </div>
+  </div>
+
+  <div class="fauna-row">
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐕</span> Dog</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐈</span> Cat</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐎</span> Horse</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🦋</span> Butterfly</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐘</span> Elephant</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐑</span> Sheep</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐄</span> Cow</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐔</span> Chicken</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🐿️</span> Squirrel</div>
+    <div class="fauna-chip"><span class="fauna-chip-icon">🕷️</span> Spider</div>
+  </div>
+</section>
+
+<!-- STATS BAND -->
+<div class="stats-band">
+  <div class="stats-inner">
+    <div class="stat-item">
+      <div class="stat-num">26k+</div>
+      <div class="stat-label">Training images</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">10</div>
+      <div class="stat-label">Animal classes</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">~95%</div>
+      <div class="stat-label">Top-1 accuracy</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">&lt;2s</div>
+      <div class="stat-label">Avg. inference</div>
+    </div>
+  </div>
+</div>
+
+<!-- DETECTOR -->
+<section id="detector">
+  <p class="section-eyebrow">AI Detector</p>
+  <h2 class="section-heading">Drop a photo, get an answer</h2>
+
+  <div class="detector-wrap">
+
+    <!-- Left: upload -->
+    <div class="panel">
+      <div class="upload-area" id="uploadArea">
+        <input type="file" id="fileInput" accept="image/*" />
+        <div class="upload-icon-ring" id="uploadIcon">
+          <svg viewBox="0 0 24 24">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <p class="upload-label-main">Upload an image</p>
+        <p class="upload-label-sub">Drag & drop or click to browse<br/>JPEG · PNG · WEBP · Max 10 MB</p>
+      </div>
+
+      <div class="preview-state" id="previewState">
+        <img id="previewImg" src="" alt="Preview" />
+        <div class="preview-overlay" onclick="clearImage()">
+          <span class="preview-overlay-label">Change image</span>
+        </div>
+      </div>
+
+      <div class="panel-footer">
+        <button class="analyze-btn" id="analyzeBtn" disabled onclick="analyzeImage()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+          Analyse
+        </button>
+        <button class="clear-btn" onclick="clearImage()">Clear</button>
+      </div>
+    </div>
+
+    <!-- Right: result -->
+    <div class="result-panel">
+
+      <div class="result-empty" id="resultEmpty">
+        <div class="result-empty-glyph">🔍</div>
+        <p>Upload a photo and click Analyse to identify the animal</p>
+      </div>
+
+      <div class="result-data" id="resultData">
+        <div class="result-tag">
+          <svg width="7" height="7" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4.5" fill="currentColor"/></svg>
+          Classification result
+        </div>
+        <div class="result-animal" id="resultAnimal">—</div>
+        <div class="result-subtitle" id="resultSubtitle">—</div>
+
+        <div class="conf-block">
+          <div class="conf-header">
+            <span class="conf-label">Confidence</span>
+            <span class="conf-value" id="confValue">—</span>
+          </div>
+          <div class="conf-track">
+            <div class="conf-fill" id="confFill"></div>
+          </div>
+        </div>
+
+        <hr class="result-rule" />
+
+        <div class="preds-header">Alternative predictions</div>
+        <div id="predList"></div>
+
+        <div class="fact-card">
+          <div class="fact-inner">
+            <span class="fact-icon">🌿</span>
+            <span class="fact-text" id="factText"></span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- SPECIES GRID -->
+<section id="animals">
+  <div class="inner-wrap">
+    <p class="section-eyebrow">Dataset</p>
+    <h2 class="section-heading">10 animal classes</h2>
+    <div class="species-grid">
+      <div class="species-cell"><span class="species-emoji">🐕</span><div class="species-name">Dog</div><div class="species-count">4,863 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🐎</span><div class="species-name">Horse</div><div class="species-count">2,623 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🐘</span><div class="species-name">Elephant</div><div class="species-count">1,446 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🦋</span><div class="species-name">Butterfly</div><div class="species-count">2,112 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🐔</span><div class="species-name">Chicken</div><div class="species-count">3,098 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🐈</span><div class="species-name">Cat</div><div class="species-count">1,668 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🐄</span><div class="species-name">Cow</div><div class="species-count">1,866 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🐑</span><div class="species-name">Sheep</div><div class="species-count">1,820 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🐿️</span><div class="species-name">Squirrel</div><div class="species-count">1,862 images</div></div>
+      <div class="species-cell"><span class="species-emoji">🕷️</span><div class="species-name">Spider</div><div class="species-count">4,821 images</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <p class="section-eyebrow">Process</p>
+  <h2 class="section-heading">How it works</h2>
+  <div class="steps-wrap">
+    <div class="step">
+      <div class="step-accent"></div>
+      <div class="step-number">01</div>
+      <div class="step-title">Upload your photo</div>
+      <p class="step-desc">Drag & drop or select any JPEG, PNG, or WEBP image of an animal from your device. Up to 10 MB.</p>
+    </div>
+    <div class="step">
+      <div class="step-accent"></div>
+      <div class="step-number">02</div>
+      <div class="step-title">AI analyses it</div>
+      <p class="step-desc">A CNN trained on 26,000+ images across 10 classes processes your photo and ranks every possible prediction.</p>
+    </div>
+    <div class="step">
+      <div class="step-accent"></div>
+      <div class="step-number">03</div>
+      <div class="step-title">Get your result</div>
+      <p class="step-desc">See the predicted species, a confidence score, top 5 alternatives, and an interesting fact about the animal.</p>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">🌿 Animal Lens</div>
+  <div class="footer-sub">
+    Built with the <a href="https://www.kaggle.com/datasets/alessiocorrado99/animals10" target="_blank">Animals10 dataset</a> by Alessio Corrado<br/>
+    Model trained with PyTorch · Deployed on Vercel + Render
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API_URL = 'http://localhost:8000/predict';
+
+  const FACTS = {
+    dog:       "Dogs have been domesticated for over 15,000 years — the longest-running partnership between humans and another species.",
+    cat:       "A cat's hearing is so sensitive it can detect frequencies up to 65,000 Hz — about three times beyond human range.",
+    horse:     "Horses can sleep standing up thanks to a 'stay apparatus' in their legs that locks joints without muscle effort.",
+    spider:    "Spiders are found on every continent except Antarctica — more species than all mammals and birds combined.",
+    butterfly: "Butterfly wings are actually transparent. The vivid colours come from light refracting off microscopic scales.",
+    chicken:   "Chickens experience REM sleep and are capable of dreaming, with complex social hierarchies within flocks.",
+    sheep:     "Sheep possess nearly 360° panoramic vision, allowing them to scan for predators without moving their heads.",
+    cow:       "Cows form close friendships and exhibit measurable stress responses when separated from their companions.",
+    squirrel:  "Squirrels forget the location of around 74% of cached nuts — inadvertently planting thousands of new trees each year.",
+    elephant:  "Elephants are the only land animals physiologically incapable of jumping — their bone structure carries their 4-tonne frame instead.",
+  };
+
+  let selectedFile = null;
+
+  const fileInput    = document.getElementById('fileInput');
+  const uploadArea   = document.getElementById('uploadArea');
+  const previewState = document.getElementById('previewState');
+  const previewImg   = document.getElementById('previewImg');
+  const analyzeBtn   = document.getElementById('analyzeBtn');
+
+  uploadArea.addEventListener('dragover',  e => { e.preventDefault(); uploadArea.classList.add('drag-over'); });
+  uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+  uploadArea.addEventListener('drop', e => {
+    e.preventDefault(); uploadArea.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f && f.type.startsWith('image/')) handleFile(f);
+  });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+  function handleFile(file) {
+    selectedFile = file;
+    const reader = new FileReader();
+    reader.onload = e => {
+      previewImg.src = e.target.result;
+      uploadArea.style.display  = 'none';
+      previewState.style.display = 'block';
+      analyzeBtn.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearImage() {
+    selectedFile = null;
+    fileInput.value = '';
+    previewImg.src  = '';
+    uploadArea.style.display   = 'flex';
+    previewState.style.display = 'none';
+    analyzeBtn.disabled = true;
+    document.getElementById('resultEmpty').style.display = 'flex';
+    document.getElementById('resultData').classList.remove('show');
+  }
+
+  async function analyzeImage() {
+    if (!selectedFile) return;
+    analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<div class="spinner"></div> Analysing…';
+
+    try {
+      const form = new FormData();
+      form.append('file', selectedFile);
+      const res = await fetch(API_URL, { method: 'POST', body: form });
+      if (!res.ok) throw new Error(`Server ${res.status}`);
+      showResult(await res.json());
+    } catch (err) {
+      showToast('Could not reach the model server — is the backend running?');
+      console.error(err);
+    } finally {
+      analyzeBtn.disabled = false;
+      analyzeBtn.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+        </svg>
+        Analyse`;
+    }
+  }
+
+  function showResult(data) {
+    const label = data.label;
+    const conf  = (data.confidence * 100).toFixed(1);
+
+    document.getElementById('resultEmpty').style.display = 'none';
+    document.getElementById('resultData').classList.add('show');
+
+    document.getElementById('resultAnimal').textContent   = label;
+    document.getElementById('resultSubtitle').textContent = `Identified as ${label} · ${conf}% confidence`;
+    document.getElementById('confValue').textContent      = conf + '%';
+
+    setTimeout(() => { document.getElementById('confFill').style.width = conf + '%'; }, 60);
+
+    const list = document.getElementById('predList');
+    list.innerHTML = '';
+    (data.predictions || []).slice(0, 5).forEach((p, i) => {
+      const pct = (p.confidence * 100).toFixed(1);
+      list.innerHTML += `
+        <div class="pred-row">
+          <span class="pred-rank">0${i+1}</span>
+          <span class="pred-name">${p.label}</span>
+          <div class="pred-bar-wrap"><div class="pred-bar-inner" style="width:${pct}%"></div></div>
+          <span class="pred-pct">${pct}%</span>
+        </div>`;
+    });
+
+    document.getElementById('factText').textContent =
+      FACTS[label.toLowerCase()] || `${label} is one of the 10 species recognised by this model.`;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3800);
+  }
+</script>
+</body>
+</html>
